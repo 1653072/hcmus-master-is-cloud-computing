@@ -10,3 +10,7 @@ vms/
 
 # Personal notes (not part of the lab)
 CLAUDE.md
+
+# Screenshots and the Markdown draft: only used to build reports/report-vi.docx/.pdf
+images/
+reports/report.md

@@ -8,10 +8,9 @@ iSCSI shares named after our group number (**02**).
 Everything is scripted: `scripts\run-all.ps1` creates the three VMs, installs
 TrueNAS, Ubuntu and Windows Server unattended, configures the RAID pool and
 the shares, and runs every client-side step (SSH, SMB copy, NFS copy, iSCSI
-login + format + copy), one script per requirement. The report is in
-[`reports/report.md`](reports/report.md), the console output of the last run
-in [`reports/run-log.md`](reports/run-log.md), the screenshots in
-[`images/`](images/). The manual procedure (including the ESXi path) is in
+login + format + copy), one script per requirement. The report is
+[`reports/report-vi.pdf`](reports/report-vi.pdf) (also `.docx`, screenshots included),
+the console output of the last run is in [`reports/run-log.md`](reports/run-log.md). The manual procedure (including the ESXi path) is in
 [`guides/`](guides/).
 
 ```mermaid
@@ -114,16 +113,14 @@ target name, `06-setup-storage.sh` creates the target as `02-block` and keeps
 | `scripts/windows/07-smb-copy.ps1` | Maps the SMB share and copies a file into it |
 | `scripts/windows/09-iscsi-copy.ps1` | iSCSI initiator, connect, GPT + NTFS, copy (Windows option) |
 | `reports/report-vi.docx`, `reports/report-vi.pdf` | Lab report (Vietnamese, same layout as Lab 01) |
-| `reports/report.md` | Lab report in Markdown |
 | `reports/run-log.md` | Console output of every step, written by `scripts/run-all.ps1` |
-| `images/` | Screenshots used by the report |
 | `docs/` | Local only (git-ignored): requirement, vSphere book, installers, demo script |
 
 ## Requirement → implementation
 
 | Requirement | Where |
 |---|---|
-| Draw the group's datacenter architecture | Diagram above; [`reports/report.md`](reports/report.md) §2 |
+| Draw the group's datacenter architecture | Diagram above; [`reports/report-vi.pdf`](reports/report-vi.pdf) chapter 2 |
 | 1 hypervisor | [`guides/02-esxi.md`](guides/02-esxi.md), `New-LabVm.ps1 -Role esxi` |
 | 1 network | [`guides/01-host-setup.md`](guides/01-host-setup.md) (VMnet8 = 192.168.244.0/24), vSwitch0 in [`guides/02-esxi.md`](guides/02-esxi.md) |
 | Windows VM + Linux VM on that network | [`guides/04-vms-and-ssh.md`](guides/04-vms-and-ssh.md) |
@@ -137,7 +134,7 @@ target name, `06-setup-storage.sh` creates the target as `02-block` and keeps
 | Copy a file from Linux to NFS | `08-nfs-copy.sh` |
 | Use iSCSI: initialise the disk, copy a file | `09-iscsi-copy.ps1` (Windows) or `09-iscsi-copy.sh` (Linux) |
 | Optional: NFS datastore on ESXi + VM on it, vCenter | [`guides/06-optional-esxi-nfs-vcenter.md`](guides/06-optional-esxi-nfs-vcenter.md) |
-| Video with every member | Link in [`reports/report.md`](reports/report.md) §3.3 |
+| Video with every member | Link in [`reports/report-vi.pdf`](reports/report-vi.pdf) chapter 6 |
 
 ## Fully automated run (one command)
 
@@ -150,7 +147,8 @@ the VM's VNC console), Ubuntu (autoinstall seed) and Windows Server 2022
 cd lab_02
 powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1           # ~60-80 min
 powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -From 6   # resume at step 06
-powershell -ExecutionPolicy Bypass -File scriptsun-all.ps1 -Pause  # video demo: Enter between steps
+powershell -ExecutionPolicy Bypass -File scripts
+un-all.ps1 -Pause  # video demo: Enter between steps
 ```
 
 | Step | Requirement | Script | What it does |
