@@ -1,0 +1,12 @@
+# Docs: installers, the vSphere book, requirement copy, personal notes
+docs/
+*.iso
+*.dmg
+# Generated VMs, virtual disks and local overrides
+vms/
+*.vmdk
+.state/
+.env
+
+# Personal notes (not part of the lab)
+CLAUDE.md
