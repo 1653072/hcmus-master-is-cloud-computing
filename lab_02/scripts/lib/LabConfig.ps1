@@ -112,7 +112,7 @@ function Get-LabStateDir {
 function Read-LabSecrets {
     # Generates random passwords on first use (letters + digits, safe to type over VNC).
     $file = Join-Path (Get-LabStateDir) 'secrets.env'
-    $names = @('TRUENAS_ADMIN_PASSWORD', 'SMB_PASSWORD', 'LINUX_PASSWORD', 'WINDOWS_ADMIN_PASSWORD')
+    $names = @('TRUENAS_ADMIN_PASSWORD', 'SMB_PASSWORD', 'LINUX_PASSWORD', 'WINDOWS_ADMIN_PASSWORD', 'ESXI_ROOT_PASSWORD')
     $s = @{}
     if (Test-Path $file) {
         foreach ($line in Get-Content $file) { if ($line -match '^([A-Z_]+)=(.+)$') { $s[$Matches[1]] = $Matches[2] } }
@@ -175,6 +175,43 @@ function Invoke-LabSsh([string]$Target, [string]$Command, [switch]$AllowFail) {
     finally { $ErrorActionPreference = $eap }
     $code = $LASTEXITCODE
     if ($code -ne 0 -and -not $AllowFail) { throw "ssh $Target exited with $code" }
+    return
+}
+
+# ---- ESXi: its sshd runs in FIPS mode (no ed25519 keys) and its shell is busybox sh
+# without base64, so it gets its own ECDSA key and its own command wrapper.
+function Get-EsxiSshKey {
+    $key = Join-Path (Get-LabStateDir) 'lab02_esxi_ecdsa'
+    if (-not (Test-Path $key)) {
+        & cmd.exe /c "ssh-keygen -q -t ecdsa -b 256 -f `"$key`" -N `"`" -C lab02-automation-esxi"
+        if ($LASTEXITCODE -ne 0) { throw 'ssh-keygen failed' }
+    }
+    return @{ Private = $key; Public = (Get-Content "$key.pub" -Raw).Trim() }
+}
+
+function Get-EsxiSshArgs {
+    return @('-i', (Get-EsxiSshKey).Private, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no',
+             '-o', 'UserKnownHostsFile=NUL', '-o', 'ConnectTimeout=10', '-o', 'LogLevel=ERROR')
+}
+
+function Test-EsxiSsh([string]$Server) {
+    $sshArgs = Get-EsxiSshArgs
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { & ssh @sshArgs "root@$Server" 'exit 0' 2>&1 | Out-Null; return ($LASTEXITCODE -eq 0) }
+    finally { $ErrorActionPreference = $eap }
+}
+
+function Invoke-EsxiSsh([string]$Server, [string]$Command, [switch]$AllowFail) {
+    # Runs a shell script on ESXi as root, streams its output, throws on a non-zero exit code.
+    # The script travels base64-encoded (quotes survive) and is decoded by ESXi's openssl.
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($Command -replace "`r`n", "`n")))
+    $remote = "echo $b64 | openssl base64 -d -A | sh"
+    $sshArgs = Get-EsxiSshArgs
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { & ssh @sshArgs "root@$Server" $remote 2>&1 | ForEach-Object { "$_" } }
+    finally { $ErrorActionPreference = $eap }
+    $code = $LASTEXITCODE
+    if ($code -ne 0 -and -not $AllowFail) { throw "ssh root@$Server exited with $code" }
     return
 }
 

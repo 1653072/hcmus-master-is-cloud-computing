@@ -15,6 +15,8 @@
   | 08   | 5. Copy a file Linux -> NFS                               | 08-nfs-copy-linux.ps1               |
   | 09   | 5. iSCSI: connect, initialise disk, copy a file           | 09-iscsi-windows.ps1                |
   | 10   | Check everything                                          | 10-verify.ps1                       |
+  | 11   | 3 + 6. ESXi nested on Workstation, vSwitch0 + port group  | 11-esxi-hypervisor.ps1              |
+  | 12   | 6. NFS datastore on ESXi + a VM on that datastore         | 12-esxi-nfs-datastore.ps1           |
 
   Every step skips what is already done, so the script can be re-run after a failure.
   The output of each step goes to .state\logs\NN.log and, without secrets, into

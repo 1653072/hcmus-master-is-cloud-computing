@@ -23,5 +23,8 @@ flowchart LR
     c -- no --> b["Path B<br/>Workstation → win-vm, linux-vm, TrueNAS VM<br/>(Workstation is the hypervisor)"]
 ```
 
-In path B skip guide 2 and create the two VMs with
-`New-LabVm.ps1 -Role windows|linux -Iso <path>` instead (guide 4, section B).
+In path B create the two VMs with `New-LabVm.ps1 -Role windows|linux -Iso <path>`
+(guide 4, section B). ESXi can still be installed next to them without nested
+VT-x (guide 2, `New-LabVm.ps1 -Role esxi -NoNestedHv`) to work with its Host
+Client, virtual switch, port groups and an NFS datastore (guide 6); only
+powering on VMs inside ESXi needs path A. The group's laptop is path B + ESXi.

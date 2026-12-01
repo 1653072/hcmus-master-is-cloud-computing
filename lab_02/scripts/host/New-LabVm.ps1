@@ -24,6 +24,7 @@ param(
     [int]$DiskGB,
     [string]$GuestOS,
     [string]$SeedIso,      # extra CD (Ubuntu autoinstall seed / Windows autounattend)
+    [switch]$NoNestedHv,   # esxi: leave "Virtualize Intel VT-x/EPT" off (host runs Hyper-V / VBS)
     [switch]$NoStart
 )
 . "$PSScriptRoot\..\lib\LabConfig.ps1"
@@ -91,7 +92,9 @@ Set-Vmx 'RemoteDisplay.vnc.port' "$($r.Vnc)"
 
 # Disks: boot disk + ISO on SATA (ESXi boot disk on PVSCSI)
 if ($Role -eq 'esxi') {
-    Set-Vmx 'vhv.enable' 'TRUE'          # "Virtualize Intel VT-x/EPT or AMD-V/RVI"
+    # "Virtualize Intel VT-x/EPT or AMD-V/RVI": needed to power on VMs inside ESXi. Workstation
+    # cannot offer it when Windows runs Hyper-V / VBS, and then refuses to start the VM.
+    Set-Vmx 'vhv.enable' $(if ($NoNestedHv) { 'FALSE' } else { 'TRUE' })
     Set-Vmx 'scsi0.present' 'TRUE'
     Set-Vmx 'scsi0.virtualDev' 'pvscsi'
     New-Vmdk (Join-Path $dir "$Name.vmdk") $DiskGB

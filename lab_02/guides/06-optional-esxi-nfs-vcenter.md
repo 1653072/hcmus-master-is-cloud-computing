@@ -3,6 +3,10 @@
 Not required by the lab. Book reference: Chapter 6 (NFS datastores) and
 Chapter 3 (vCenter Server).
 
+Automated: `scripts\12-esxi-nfs-datastore.ps1` does sections 6.1 and 6.2
+(dataset + export on TrueNAS, datastore on ESXi, VM on the datastore, power-on
+attempt). vCenter (6.3) is manual.
+
 ## 6.1 NFS datastore from TrueNAS
 
 ESXi mounts NFS as root, so use a dedicated dataset with maproot root (do not
@@ -29,18 +33,27 @@ Or from the ESXi shell:
 
 ## 6.2 A VM on the NFS datastore
 
-*Create / Register VM* → name `nfs-vm` → storage **nfs-truenas** → Linux /
-Other Linux 64-bit, 1 vCPU, 512 MB–1 GB, 4 GB thin disk. A small ISO is enough
-(for example Alpine `alpine-virt-*.iso` or the Ubuntu ISO already on
-datastore1). Power it on and show in *Storage → nfs-truenas → Datastore
-browser* that its `.vmx`/`.vmdk` files live on TrueNAS; on TrueNAS
-`ls /mnt/tank/lab02/02_esxi/nfs-vm`.
+*Create / Register VM* → name `lab02-nfs-vm` → storage **nfs-truenas** → Linux /
+Other Linux 64-bit, 1 vCPU, 512 MB–1 GB, 4 GB thin disk, network adapter on
+`Lab02-Network`. A small ISO is enough (for example Alpine `alpine-virt-*.iso`
+or the Ubuntu ISO already on datastore1). Power it on and show in *Storage →
+nfs-truenas → Datastore browser* that its `.vmx`/`.vmdk` files live on TrueNAS;
+on TrueNAS `ls /mnt/tank/lab02/02_esxi/lab02-nfs-vm`.
+
+> Without nested VT-x (Windows host with Hyper-V / VBS, `HV Support: 0`) the
+> VM is created and stored on TrueNAS, but *Power on* fails with *"This host
+> does not support Intel VT-x"*. That is the state of the group's laptop.
 
 This is the shared-storage pattern of a real datacenter: VM disks live on the
 storage array, so any ESXi host that mounts the same datastore can run the VM
 (the basis of vMotion and HA).
 
 ## 6.3 vCenter Server Appliance (VCSA 8.0 U3)
+
+Not done on the group's laptop: VCSA is a VM, so the ESXi host must be able to
+power on VMs (nested VT-x), and a host with the free ESXi licence cannot be
+added to vCenter (remove the licence in *Manage → Licensing* to fall back to
+the 60-day evaluation mode first).
 
 Resource warning: VCSA *tiny* needs 2 vCPU, **14 GB RAM**, ~580 GB thin
 storage. On a 40 GB laptop, power off the Windows VM first, or deploy VCSA as

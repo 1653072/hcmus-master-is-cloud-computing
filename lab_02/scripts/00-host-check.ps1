@@ -44,9 +44,10 @@ $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName W
 $vbs = $dg -and $dg.VirtualizationBasedSecurityStatus -eq 2
 if ($hv -or $vbs) {
     Write-Warn 'A Windows hypervisor is running (Hyper-V, WSL2, Windows Sandbox, Memory Integrity or VBS).'
-    Write-Warn 'Workstation then runs on top of it and cannot pass VT-x/EPT to a guest, so ESXi will not boot.'
-    Write-Warn 'Either turn it off (see guides\01-host-setup.md, section "Turn off Hyper-V / VBS")'
-    Write-Warn 'or use the no-ESXi path: Windows and Linux VMs directly on Workstation.'
+    Write-Warn 'Workstation then runs on top of it and cannot pass VT-x/EPT to a guest: ESXi itself'
+    Write-Warn 'still installs and runs (step 11 creates it without nested VT-x), but cannot power on VMs.'
+    Write-Warn 'So the Windows and Linux VMs run directly on Workstation. To run them inside ESXi,'
+    Write-Warn 'turn the Windows hypervisor off (guides\01-host-setup.md, "Turn off Hyper-V / VBS").'
 } else {
     Write-Ok 'no Windows hypervisor running: "Virtualize Intel VT-x/EPT or AMD-V/RVI" will work'
 }

@@ -5,9 +5,13 @@ as the hypervisor, one virtual network, a Windows VM and a Linux VM that talk
 over SSH, and a TrueNAS storage server with a RAID pool exporting SMB, NFS and
 iSCSI shares named after our group number (**02**).
 
-Everything is scripted: `scripts\run-all.ps1` creates the three VMs, installs
-TrueNAS, Ubuntu and Windows Server unattended, configures the RAID pool and
-the shares, and runs every client-side step (SSH, SMB copy, NFS copy, iSCSI
+An ESXi 8.0 U3 host nested in Workstation adds the vSphere view of the same
+datacenter: vSwitch0 with a port group, an NFS datastore served by TrueNAS and
+a VM stored on it.
+
+Everything is scripted: `scripts\run-all.ps1` creates the VMs, installs
+TrueNAS, Ubuntu, Windows Server and ESXi unattended, configures the RAID pool
+and the shares, and runs every client-side step (SSH, SMB copy, NFS copy, iSCSI
 login + format + copy), one script per requirement. The report is
 [`reports/report-vi.pdf`](reports/report-vi.pdf) (also `.docx`, screenshots included),
 the console output of the last run is in [`reports/run-log.md`](reports/run-log.md). The manual procedure (including the ESXi path) is in
@@ -26,9 +30,18 @@ flowchart TB
                     smb["SMB share 02_smb<br/>/mnt/tank/lab02/02_smb"]
                     nfs["NFS export<br/>/mnt/tank/lab02/02_nfs"]
                     isc["iSCSI target 02-block (alias 02_block)<br/>zvol tank/lab02/02_block (10 GB)"]
+                    nfse["NFS export<br/>/mnt/tank/lab02/02_esxi"]
                     pool --> smb
                     pool --> nfs
                     pool --> isc
+                    pool --> nfse
+                end
+                subgraph esx["ESXi 8.0 U3 esxi01 192.168.244.10 (VM: 4 vCPU, 12 GB)"]
+                    vsw["vSwitch0 (uplink vmnic0)<br/>port groups: Management Network (vmk0),<br/>Lab02-Network"]
+                    dsn[("datastore nfs-truenas<br/>NFS 3")]
+                    nvm["VM lab02-nfs-vm"]
+                    nvm --- vsw
+                    nvm --- dsn
                 end
             end
         end
@@ -38,6 +51,7 @@ flowchart TB
     win -- "SMB :445" --> smb
     lin -- "NFS :2049" --> nfs
     win -- "iSCSI :3260" --> isc
+    dsn -- "NFS :2049" --> nfse
 ```
 
 > `GROUP_NO=02` in [`config.env`](config.env); every script and share name
@@ -45,15 +59,44 @@ flowchart TB
 
 | Requirement component | Lab component |
 |---|---|
-| 1 hypervisor | VMware Workstation Pro 25H2 (ESXi nested in Workstation is not possible while Hyper-V/VBS is on; see [Hardware notes](#hardware-notes)) |
-| 1 network | VMnet8 (NAT), subnet 192.168.244.0/24 |
+| 1 hypervisor | VMware Workstation Pro 25H2 runs the VMs; ESXi 8.0 U3 is installed as a nested hypervisor inside it (see [ESXi on this laptop](#esxi-on-this-laptop)) |
+| 1 network | VMnet8 (NAT), subnet 192.168.244.0/24; inside ESXi: vSwitch0 with the port group `Lab02-Network` |
 | ≥ 1 Windows VM + ≥ 1 Linux VM | `win-vm` (Windows Server 2022 Evaluation) and `linux-vm` (Ubuntu Server 24.04) |
 | SSH Windows → Linux | OpenSSH client on `win-vm` → `sshd` on `linux-vm` (`05-ssh-to-linux.ps1`) |
 | Storage | TrueNAS SCALE VM with 5 virtual data disks in RAIDZ1 + spare, serving SMB, NFS, iSCSI |
 
-On a host without Hyper-V, ESXi can be added as a nested hypervisor
-(`New-LabVm.ps1 -Role esxi`, [`guides/02-esxi.md`](guides/02-esxi.md)) with the
-two guest VMs inside it; the storage part does not change.
+### ESXi on this laptop
+
+The requirement prefers ESXi installed on Workstation, with the rest built on
+ESXi. Steps 11 and 12 do that as far as this laptop allows:
+
+| Part | Result |
+|---|---|
+| ESXi 8.0 U3 nested in Workstation | Installed (`lab02-esxi`), Host Client at `https://192.168.244.10/ui` |
+| Network inside ESXi | vSwitch0, uplink `vmnic0`, VMkernel `vmk0`, port group `Lab02-Network` |
+| NFS datastore from TrueNAS | `nfs-truenas` = `192.168.244.20:/mnt/tank/lab02/02_esxi` |
+| VM on the NFS datastore | `lab02-nfs-vm` created and registered; its files are on TrueNAS |
+| Power on a VM inside ESXi | **Not possible here** (see below) |
+| vCenter | Not done: it has to run as a VM, and the free ESXi licence cannot be managed by vCenter |
+
+The laptop is company-managed: Hyper-V / VBS (Credential Guard) is switched on
+by policy and cannot be turned off without administrator rights. Workstation
+then runs on the Windows hypervisor and cannot pass VT-x/EPT into a VM:
+
+- with *Virtualize Intel VT-x/EPT* on (`vhv.enable = TRUE`) Workstation refuses
+  to power on the ESXi VM;
+- with it off, ESXi installs and runs, but answers *"This host does not support
+  Intel VT-x"* when one of its own VMs is powered on.
+
+So the Windows VM, the Linux VM and TrueNAS run directly on Workstation, which
+the requirement allows when the hardware cannot meet ESXi's needs. On a host
+without Hyper-V / VBS the same scripts create the ESXi VM with nested VT-x, and
+VMs inside ESXi start normally.
+
+The 8.0U3e ISO carries the free ESXi licence, which makes the vSphere API
+read-only. The scripts therefore configure ESXi with `esxcli` and `vim-cmd` over
+SSH; the Host Client is not limited, and [`guides/02-esxi.md`](guides/02-esxi.md)
+describes the same steps in the UI.
 
 ## IP plan
 
@@ -61,7 +104,7 @@ two guest VMs inside it; the storage part does not change.
 |---|---|---|
 | Physical host (VMnet8 adapter) | 192.168.244.1 | Workstation, browser for the web UIs |
 | VMware NAT gateway / DNS | 192.168.244.2 | Internet access for all VMs |
-| `esxi01` (not used) | 192.168.244.10 | Reserved for the optional nested ESXi |
+| `esxi01` | 192.168.244.10 | Nested ESXi: VMkernel `vmk0`, Host Client, NFS client of TrueNAS |
 | `vcsa` (not used) | 192.168.244.11 | Reserved for the optional vCenter |
 | `truenas` | 192.168.244.20 | TrueNAS web UI, SMB, NFS, iSCSI |
 | `linux-vm` | 192.168.244.31 | SSH server, NFS client |
@@ -95,7 +138,7 @@ target name, `06-setup-storage.sh` creates the target as `02-block` and keeps
 | `guides/` | Step-by-step procedure, one file per phase (start with [`guides/README.md`](guides/README.md)) |
 | `scripts/lib/LabConfig.ps1` | Shared PowerShell helpers: reads `config.env`, logging, port checks |
 | `scripts/00-host-check.ps1` | Step 00: pre-flight check of the laptop: Workstation, RAM, disk, Hyper-V/VBS, VMnet8 subnet, ISOs |
-| `scripts/host/New-LabVm.ps1` | Creates a Workstation VM (`truenas` with 1 + 5 disks, `esxi` with nested VT-x, `linux`, `windows`) |
+| `scripts/host/New-LabVm.ps1` | Creates a Workstation VM (`truenas` with 1 + 5 disks, `esxi` with nested VT-x unless `-NoNestedHv`, `linux`, `windows`) |
 | `scripts/host/Invoke-TrueNasSetup.ps1` | Copies `06-setup-storage.sh` to TrueNAS over SSH and runs it |
 | `scripts/host/Get-LabStatus.ps1` | Which lab services answer on the network |
 | `scripts/host/Remove-LabVm.ps1` | Power off and delete lab VMs |
@@ -121,8 +164,8 @@ target name, `06-setup-storage.sh` creates the target as `02-block` and keeps
 | Requirement | Where |
 |---|---|
 | Draw the group's datacenter architecture | Diagram above; [`reports/report-vi.pdf`](reports/report-vi.pdf) chapter 2 |
-| 1 hypervisor | [`guides/02-esxi.md`](guides/02-esxi.md), `New-LabVm.ps1 -Role esxi` |
-| 1 network | [`guides/01-host-setup.md`](guides/01-host-setup.md) (VMnet8 = 192.168.244.0/24), vSwitch0 in [`guides/02-esxi.md`](guides/02-esxi.md) |
+| 1 hypervisor | `01-hypervisor-network.ps1` (Workstation), `11-esxi-hypervisor.ps1` (nested ESXi, [`guides/02-esxi.md`](guides/02-esxi.md)) |
+| 1 network | [`guides/01-host-setup.md`](guides/01-host-setup.md) (VMnet8 = 192.168.244.0/24), vSwitch0 + port group in `11-esxi-hypervisor.ps1` |
 | Windows VM + Linux VM on that network | [`guides/04-vms-and-ssh.md`](guides/04-vms-and-ssh.md) |
 | SSH from Windows (client) to Linux (server) | `05-setup-linux-vm.sh` + `05-ssh-to-linux.ps1` |
 | VM with 5 virtual disks running TrueNAS | `New-LabVm.ps1 -Role truenas`, [`guides/03-truenas.md`](guides/03-truenas.md) |
@@ -133,7 +176,8 @@ target name, `06-setup-storage.sh` creates the target as `02-block` and keeps
 | Copy a file from Windows to SMB | `07-smb-copy.ps1` ([`guides/05-shares.md`](guides/05-shares.md)) |
 | Copy a file from Linux to NFS | `08-nfs-copy.sh` |
 | Use iSCSI: initialise the disk, copy a file | `09-iscsi-copy.ps1` (Windows) or `09-iscsi-copy.sh` (Linux) |
-| Optional: NFS datastore on ESXi + VM on it, vCenter | [`guides/06-optional-esxi-nfs-vcenter.md`](guides/06-optional-esxi-nfs-vcenter.md) |
+| Optional: NFS datastore on ESXi + VM on it | `12-esxi-nfs-datastore.ps1` ([`guides/06-optional-esxi-nfs-vcenter.md`](guides/06-optional-esxi-nfs-vcenter.md)) |
+| Optional: vCenter | Not done; procedure in [`guides/06-optional-esxi-nfs-vcenter.md`](guides/06-optional-esxi-nfs-vcenter.md) |
 | Video with every member | Link in [`reports/report-vi.pdf`](reports/report-vi.pdf) chapter 6 |
 
 ## Fully automated run (one command)
@@ -147,8 +191,8 @@ the VM's VNC console), Ubuntu (autoinstall seed) and Windows Server 2022
 cd lab_02
 powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1           # ~60-80 min
 powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -From 6   # resume at step 06
-powershell -ExecutionPolicy Bypass -File scripts
-un-all.ps1 -Pause  # video demo: Enter between steps
+powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -Pause    # video demo: Enter between steps
+powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -From 11  # only the ESXi part (steps 11-12)
 ```
 
 | Step | Requirement | Script | What it does |
@@ -164,6 +208,8 @@ un-all.ps1 -Pause  # video demo: Enter between steps
 | 08 | Copy Linux → NFS | `scripts/08-nfs-copy-linux.ps1` | Runs `08-nfs-copy.sh` on linux-vm |
 | 09 | iSCSI: init disk + copy | `scripts/09-iscsi-windows.ps1` | Runs `09-iscsi-copy.ps1` on win-vm (`-Client linux` for the Linux variant) |
 | 10 | Check everything | `scripts/10-verify.ps1` | Pool/RAID, datasets, shares, services, files seen on TrueNAS, NFS mount, iSCSI session |
+| 11 | ESXi on Workstation + its network | `scripts/11-esxi-hypervisor.ps1` | ESXi VM, installer and DCUI driven over VNC, then `esxcli`: static IP, host name, vSwitch0 policy, port group `Lab02-Network` |
+| 12 | NFS datastore on ESXi + VM on it | `scripts/12-esxi-nfs-datastore.ps1` | TrueNAS dataset `02_esxi` + export, `esxcli storage nfs add`, VM `lab02-nfs-vm` on the datastore, power-on attempt |
 
 Scripts inside `scripts/windows`, `scripts/linux` and `scripts/truenas` carry the number of
 the step that runs them (e.g. `07-smb-copy.ps1` is run by step 07). Each step skips what is already done. Output: `.state\logs\NN-*.log` and
@@ -225,8 +271,9 @@ Set-ExecutionPolicy -Scope Process Bypass
 - **Hyper-V / VBS.** When Windows runs its own hypervisor (Hyper-V, WSL2,
   Windows Sandbox, Memory Integrity / Core Isolation), Workstation runs on top
   of it and cannot expose VT-x/EPT to a guest, so ESXi refuses to start VMs.
-  `00-host-check.ps1` detects this; [`guides/01-host-setup.md`](guides/01-host-setup.md)
-  shows how to turn it off, or use the no-ESXi path.
+  `00-host-check.ps1` detects this and step 11 then creates the ESXi VM without
+  nested VT-x; [`guides/01-host-setup.md`](guides/01-host-setup.md) shows how to
+  turn the Windows hypervisor off where that is allowed.
 - **Apple Silicon Macs** (VMware Fusion) cannot run x86 ESXi. Use Fusion as the
   hypervisor with ARM guests and `TrueNAS-SCALE-25.04.2-aarch64.iso`; the
   TrueNAS and client scripts are the same.

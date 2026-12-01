@@ -372,3 +372,110 @@ iscsi-from-windows-WIN-VM-20261129-191401.txt    210
   [OK] verification finished
 ```
 
+## 11-esxi-hypervisor: Requirement 3 + 6: ESXi hypervisor nested on Workstation, with its network (vSwitch0 + port group).
+
+Result: **OK** (0.1 min, 2026-12-01 22:22)
+
+```text
+==> ESXi VM root@192.168.244.10
+  [OK] key login works: ESXi already installed
+==> Host name, DNS, vSwitch0 security policy, port group
+configured
+==> Hypervisor
+   Product: VMware ESXi
+   Version: 8.0.3
+   Build: Releasebuild-24677879
+   Update: 3
+   Patch: 70
+   Domain Name: localdomain
+   Fully Qualified Domain Name: esxi01.localdomain
+   Host Name: esxi01
+   CPU Packages: 1
+   CPU Cores: 4
+   CPU Threads: 4
+   Hyperthreading Active: false
+   Hyperthreading Supported: false
+   Hyperthreading Enabled: true
+   HV Support: 0
+   Physical Memory: 12883832832 Bytes
+==> Network: VMkernel interface, uplink, virtual switch, port groups
+Name  IPv4 Address    IPv4 Netmask   IPv4 Broadcast   Address Type  Gateway        DHCP DNS
+----  --------------  -------------  ---------------  ------------  -------------  --------
+vmk0  192.168.244.10  255.255.255.0  192.168.244.255  STATIC        192.168.244.2     false
+Name    PCI Device    Driver    Admin Status  Link Status  Speed  Duplex  MAC Address         MTU  Description
+------  ------------  --------  ------------  -----------  -----  ------  -----------------  ----  -----------
+vmnic0  0000:0b:00.0  nvmxnet3  Up            Up           10000  Full    00:0c:29:8d:f7:e4  1500  VMware Inc. vmxnet3 Virtual Ethernet Controller
+vSwitch0
+   Num Ports: 1820
+   MTU: 1500
+   Uplinks: vmnic0
+   Portgroups: Lab02-Network, VM Network, Management Network
+   Allow Promiscuous: true
+   Allow MAC Address Change: true
+   Allow Forged Transmits: true
+Name                Virtual Switch  Active Clients  VLAN ID
+------------------  --------------  --------------  -------
+Lab02-Network       vSwitch0                     0        0
+Management Network  vSwitch0                     1        0
+VM Network          vSwitch0                     0        0
+==> Datastores
+Mount Point                                        Volume Name                                 UUID                                 Mounted  Type            Size          Free
+/vmfs/volumes/b44733f9-26855f85                    nfs-truenas                                 b44733f9-26855f85                       true  NFS      59711160320   59710898176
+/vmfs/volumes/6b0ee076-3f6e1649-df64-000c298df7e4  datastore1                                  6b0ee076-3f6e1649-df64-000c298df7e4     true  VMFS-6   34091302912   32577159168
+  [!]  no hardware virtualization inside ESXi (HV Support: 0): VMs can be created but not powered on
+  [OK] ESXi ready: Host Client https://192.168.244.10/ui (user root)
+```
+
+## 12-esxi-nfs-datastore: Requirement 6: NFS datastore from TrueNAS on ESXi + a VM created on that datastore.
+
+Result: **OK** (0.1 min, 2026-12-01 22:22)
+
+```text
+==> TrueNAS: dataset tank/lab02/02_esxi + NFS export for ESXi (192.168.244.10)
+  dataset already exists
+  NFS share already exists
+{"path":"/mnt/tank/lab02/02_esxi","hosts":["192.168.244.10"],"maproot_user":"root","enabled":true}
+==> ESXi: NFS datastore nfs-truenas = 192.168.244.20:/mnt/tank/lab02/02_esxi
+Volume Name  Host            Share                    Vmknic  Accessible  Mounted  Connections  Read-Only   isPE  Hardware Acceleration
+-----------  --------------  -----------------------  ------  ----------  -------  -----------  ---------  -----  ---------------------
+nfs-truenas  192.168.244.20  /mnt/tank/lab02/02_esxi  None          true     true            1      false  false  Not Supported
+Mount Point                                        Volume Name                                 UUID                                 Mounted  Type            Size          Free
+/vmfs/volumes/b44733f9-26855f85                    nfs-truenas                                 b44733f9-26855f85                       true  NFS      59711160320   59710898176
+/vmfs/volumes/6b0ee076-3f6e1649-df64-000c298df7e4  datastore1                                  6b0ee076-3f6e1649-df64-000c298df7e4     true  VMFS-6   34091302912   32577159168
+==> ESXi: VM lab02-nfs-vm on datastore nfs-truenas
+  VM already registered
+Vmid       Name                          File                            Guest OS         Version                          Annotation                       
+1      lab02-nfs-vm   [nfs-truenas] lab02-nfs-vm/lab02-nfs-vm.vmx   other5xLinux64Guest   vmx-19    Lab 02: VM whose files live on the TrueNAS NFS datastore
+==> ESXi: power on lab02-nfs-vm
+    Powering on VM:
+    faultMessage = (vmodl.LocalizableMessage) [
+    message = "This host does not support Intel VT-x."
+    message = "This host appears to be running in a virtual machine with VHV disabled. Ensure that VHV is enabled in the virtual machine configuration file."
+    message = "Module 'MonitorMode' power on failed. "
+    message = "Failed to start the virtual machine."
+    Powered off
+  [!]  ESXi did not power on lab02-nfs-vm: this ESXi host has no hardware virtualization (nested VT-x is
+  [!]  blocked by Hyper-V / VBS on the Windows host). The VM exists and is stored on TrueNAS.
+==> The VM's files: ESXi datastore nfs-truenas
+total 34
+-rw-r--r--    1 root     root          6483 Dec  1 15:13 lab02-nfs-vm-1.scoreboard
+-rw-------    1 root     root     4294967296 Dec  1 15:13 lab02-nfs-vm-flat.vmdk
+-rw-r--r--    1 root     root          6483 Dec  1 15:22 lab02-nfs-vm.scoreboard
+-rw-------    1 root     root           476 Dec  1 15:13 lab02-nfs-vm.vmdk
+-rw-r--r--    1 root     root             0 Dec  1 15:13 lab02-nfs-vm.vmsd
+-rw-r--r--    1 root     root           541 Dec  1 15:13 lab02-nfs-vm.vmx
+-rw-r--r--    1 root     root         24616 Dec  1 15:13 vmware-1.log
+-rw-r--r--    1 root     root         24517 Dec  1 15:22 vmware.log
+==> The VM's files: TrueNAS /mnt/tank/lab02/02_esxi
+total 34
+-rw-r--r-- 1 root root       6483 Dec  1 22:13 lab02-nfs-vm-1.scoreboard
+-rw------- 1 root root 4294967296 Dec  1 22:13 lab02-nfs-vm-flat.vmdk
+-rw-r--r-- 1 root root       6483 Dec  1 22:22 lab02-nfs-vm.scoreboard
+-rw------- 1 root root        476 Dec  1 22:13 lab02-nfs-vm.vmdk
+-rw-r--r-- 1 root root          0 Dec  1 22:13 lab02-nfs-vm.vmsd
+-rw-r--r-- 1 root root        541 Dec  1 22:13 lab02-nfs-vm.vmx
+-rw-r--r-- 1 root root      24616 Dec  1 22:13 vmware-1.log
+-rw-r--r-- 1 root root      24517 Dec  1 22:22 vmware.log
+  [OK] datastore nfs-truenas and VM lab02-nfs-vm are in the Host Client: https://192.168.244.10/ui
+```
+
