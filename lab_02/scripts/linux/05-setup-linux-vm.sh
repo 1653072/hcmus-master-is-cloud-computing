@@ -7,10 +7,20 @@
 need_root "$@"
 
 log "Installing packages"
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq openssh-server nfs-common open-iscsi cifs-utils parted >/dev/null
-ok "openssh-server nfs-common open-iscsi cifs-utils parted"
+pkgs="openssh-server nfs-common open-iscsi cifs-utils parted"
+missing=""
+for p in $pkgs; do
+  dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed" || missing="$missing $p"
+done
+if [ -z "$missing" ]; then
+  ok "already installed: $pkgs"
+else
+  export DEBIAN_FRONTEND=noninteractive
+  # Right after boot unattended-upgrades holds the dpkg lock: wait for it instead of failing.
+  apt-get -o DPkg::Lock::Timeout=600 update -qq
+  apt-get -o DPkg::Lock::Timeout=600 install -y -qq $missing >/dev/null
+  ok "installed:$missing"
+fi
 
 log "SSH server"
 systemctl enable --now ssh >/dev/null 2>&1 || systemctl enable --now sshd

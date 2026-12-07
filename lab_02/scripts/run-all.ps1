@@ -27,7 +27,9 @@
   powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -Only 7,8
   powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -Pause      # video demo: wait for Enter between steps
 #>
-param([int]$From = 0, [int[]]$Only, [switch]$Pause)
+param([int]$From = 0, [string[]]$Only, [switch]$Pause)
+# "powershell -File ... -Only 7,8" passes the single string "7,8"; inside a session it is an array.
+$onlySteps = @($Only | ForEach-Object { "$_" -split '[,\s]+' } | Where-Object { $_ } | ForEach-Object { [int]$_ })
 . "$PSScriptRoot\lib\LabConfig.ps1"
 $cfg = Read-LabConfig
 $sec = Read-LabSecrets
@@ -42,8 +44,8 @@ $ran = $false
 
 foreach ($s in $steps) {
     $n = [int]($s.Name.Substring(0, 2))
-    if ($Only -and $n -notin $Only) { continue }
-    if (-not $Only -and $n -lt $From) { continue }
+    if ($onlySteps -and $n -notin $onlySteps) { continue }
+    if (-not $onlySteps -and $n -lt $From) { continue }
     if ($Pause -and $ran) { Read-Host "`nPress Enter for step $($s.BaseName)" | Out-Null }
     $ran = $true
     $title = (Get-Help $s.FullName).Synopsis
