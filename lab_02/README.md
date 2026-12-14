@@ -19,7 +19,7 @@ the console output of the last run is in [`reports/run-log.md`](reports/run-log.
 
 ```mermaid
 flowchart TB
-    subgraph host["Physical host: Windows 11 laptop, i7-1355U, 40 GB RAM"]
+    subgraph host["Physical host: Windows 11 laptop, Intel Core i7, 40 GB RAM"]
         subgraph hv["Hypervisor: VMware Workstation Pro 25H2"]
             subgraph net["Lab network: VMnet8 (NAT) 192.168.244.0/24, gateway/DNS .2"]
                 win["Windows Server 2022 VM<br/>win-vm 192.168.244.32<br/>SSH client, SMB client,<br/>iSCSI initiator"]
@@ -236,7 +236,8 @@ powershell -ExecutionPolicy Bypass -File scripts\00-host-check.ps1
 powershell -ExecutionPolicy Bypass -File scripts\host\New-LabVm.ps1 -Role esxi
 powershell -ExecutionPolicy Bypass -File scripts\host\New-LabVm.ps1 -Role truenas
 #    -> install ESXi and TrueNAS, set their static IPs (guides 02, 03)
-#    -> create win-vm and linux-vm inside ESXi (guide 04)
+#    -> create win-vm and linux-vm on Workstation (guide 04); on a host
+#       without Hyper-V / VBS they can be created inside ESXi instead
 
 # 2. TrueNAS: RAID pool + SMB + NFS + iSCSI in one go (SSH service enabled in the UI)
 powershell -ExecutionPolicy Bypass -File scripts\host\Invoke-TrueNasSetup.ps1
@@ -264,8 +265,9 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ## Hardware notes
 
-- **RAM.** ESXi 16 GB + TrueNAS 8 GB + Workstation overhead fits in a 32–40 GB
-  laptop. Inside ESXi: Linux 2 GB, Windows 4 GB. vCenter (tiny: 14 GB) does not
+- **RAM.** As deployed: ESXi 12 GB, TrueNAS 6 GB, Windows 4 GB, Linux 2 GB,
+  plus Workstation overhead, fits in a 32–40 GB laptop (set in `.env`; the
+  `config.env` defaults are ESXi 16 GB, TrueNAS 8 GB). vCenter (tiny: 14 GB) does not
   fit alongside everything else on 40 GB; run it only with the Windows VM
   powered off, or skip it.
 - **Hyper-V / VBS.** When Windows runs its own hypervisor (Hyper-V, WSL2,
