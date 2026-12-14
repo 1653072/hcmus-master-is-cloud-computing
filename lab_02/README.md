@@ -178,7 +178,7 @@ target name, `06-setup-storage.sh` creates the target as `02-block` and keeps
 | Use iSCSI: initialise the disk, copy a file | `09-iscsi-copy.ps1` (Windows) or `09-iscsi-copy.sh` (Linux) |
 | Optional: NFS datastore on ESXi + VM on it | `12-esxi-nfs-datastore.ps1` ([`guides/06-optional-esxi-nfs-vcenter.md`](guides/06-optional-esxi-nfs-vcenter.md)) |
 | Optional: vCenter | Not done; procedure in [`guides/06-optional-esxi-nfs-vcenter.md`](guides/06-optional-esxi-nfs-vcenter.md) |
-| Video with every member | Link in [`reports/report-vi.pdf`](reports/report-vi.pdf) chapter 6 |
+| Video with every member | <https://www.youtube.com/watch?v=r7BG4B7jGl4> (also in [`reports/report-vi.pdf`](reports/report-vi.pdf) chapter 6) |
 
 ## Fully automated run (one command)
 
